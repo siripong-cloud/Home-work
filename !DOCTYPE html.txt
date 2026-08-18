@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AR Sanding Machine</title>
+    <!-- A-Frame และ AR.js Library -->
+    <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
+    <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: sans-serif; }
+        
+        /* UI Control Panel Overlay */
+        #ui-container {
+            position: fixed;
+            top: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            width: 90%;
+            max-width: 400px;
+        }
+
+        #status-box {
+            background: rgba(0, 0, 0, 0.75);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+        }
+
+        #status-box.active {
+            background: rgba(40, 167, 69, 0.9);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px 16px;
+            font-size: 14px;
+            font-weight: bold;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            active: transform 0.1s;
+        }
+
+        button:active { transform: scale(0.95); }
+        #btn-speed { background-color: #007bff; }
+        #btn-reset { background-color: #6c757d; }
+    </style>
+</head>
+<body>
+
+    <!-- UI Overlay -->
+    <div id="ui-container">
+        <div id="status-box">🔍 กำลังค้นหา HIRO Marker...</div>
+        <div class="btn-group">
+            <button id="btn-speed" onclick="increaseSpeed()">🚀 เพิ่มความเร็ว (1.0x)</button>
+            <button id="btn-reset" onclick="resetSpeed()">🔄 ปกติ</button>
+        </div>
+    </div>
+
+    <!-- AR Scene -->
+    <a-scene embedded arjs="sourceType: webcam; debugUIEnabled: false;">
+        
+        <!-- HIRO Marker Detection -->
+        <a-marker preset="hiro" id="hiro-marker">
+            
+            <!-- 3D Sanding Machine Representation (Primitive Shapes) -->
+            <a-entity id="machine-group" position="0 0.5 0" scale="0.8 0.8 0.8">
+                <!-- Base Frame -->
+                <a-box position="0 0 0" width="1.6" height="0.4" depth="1" color="#ece4db"></a-box>
+                <a-box position="0 0.6 0" width="1.6" height="0.6" depth="0.8" color="#dcd3c7"></a-box>
+                
+                <!-- Main Body Structure -->
+                <a-box position="0 1.2 0" width="1.8" height="0.6" depth="1.1" color="#2c3e50"></a-box>
+                <a-box position="-0.5 1.7 0" width="0.5" height="0.4" depth="0.9" color="#e74c3c"></a-box>
+                <a-box position="0.5 1.7 0" width="0.5" height="0.4" depth="0.9" color="#e74c3c"></a-box>
+
+                <!-- Rotating Sanding Rollers (Visualizing Work Process) -->
+                <a-cylinder id="roller-1" position="-0.5 0.5 0" radius="0.25" height="1.05" rotation="90 0 0" color="#555555"></a-cylinder>
+                <a-cylinder id="roller-2" position="0.5 0.5 0" radius="0.25" height="1.05" rotation="90 0 0" color="#555555"></a-cylinder>
+                
+                <!-- Conveyor Belt -->
+                <a-box position="0 0.22 0" width="1.65" height="0.05" depth="1.02" color="#111111"></a-box>
+            </a-entity>
+
+        </a-marker>
+
+        <a-entity camera></a-entity>
+    </a-scene>
+
+    <script>
+        let currentSpeed = 1.0;
+        const maxSpeed = 4.0;
+        const baseDur = 2000; // Base animation duration (ms)
+
+        const marker = document.querySelector('#hiro-marker');
+        const statusBox = document.querySelector('#status-box');
+        const roller1 = document.querySelector('#roller-1');
+        const roller2 = document.querySelector('#roller-2');
+        const btnSpeed = document.querySelector('#btn-speed');
+
+        // ตรวจจับ Event การเจอ/หลุด จาก Marker
+        marker.addEventListener('markerFound', () => {
+            statusBox.textContent = "✅ พบ HIRO Marker";
+            statusBox.classList.add('active');
+            startMachine();
+        });
+
+        marker.addEventListener('markerLost', () => {
+            statusBox.textContent = "🔍 กำลังค้นหา HIRO Marker...";
+            statusBox.classList.remove('active');
+            stopMachine();
+        });
+
+        // ควบคุมการหมุนของลูกกลิ้งเครื่องขัด
+        function startMachine() {
+            const dur = baseDur / currentSpeed;
+            roller1.setAttribute('animation', `property: rotation; to: 90 360 0; loop: true; dur: ${dur}; easing: linear`);
+            roller2.setAttribute('animation', `property: rotation; to: 90 -360 0; loop: true; dur: ${dur}; easing: linear`);
+        }
+
+        function stopMachine() {
+            roller1.removeAttribute('animation');
+            roller2.removeAttribute('animation');
+        }
+
+        // ปุ่มเพิ่มความเร็ว (เพิ่มทีละ 0.5x สูงสุด 4x)
+        function increaseSpeed() {
+            if (currentSpeed < maxSpeed) {
+                currentSpeed += 0.5;
+            }
+            updateSpeedUI();
+        }
+
+        // ปุ่มคืนค่าความเร็วปกติ (1x)
+        function resetSpeed() {
+            currentSpeed = 1.0;
+            updateSpeedUI();
+        }
+
+        function updateSpeedUI() {
+            btnSpeed.textContent = `🚀 เพิ่มความเร็ว (${currentSpeed.toFixed(1)}x)`;
+            if (marker.isVisible) {
+                startMachine(); // อัปเดตความเร็วการหมุนทันที
+            }
+        }
+    </script>
+</body>
+</html>
